@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>U7 單字闖關測驗</title>
+<style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f8ff; color: #333; margin: 0; padding: 20px; }
+    .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    h1, h2 { text-align: center; color: #2c3e50; }
+    .page { display: none; }
+    .active { display: block; }
+    .question-card { border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 8px; background-color: #fafafa; }
+    button { background-color: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+    button:hover { background-color: #2980b9; }
+    .record-btn { background-color: #e74c3c; }
+    .record-btn.recording { background-color: #c0392b; animation: pulse 1s infinite; }
+    .play-btn { background-color: #2ecc71; }
+    select, input[type="text"] { padding: 10px; width: 100%; max-width: 350px; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; margin-top: 10px; }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+    .feedback { font-weight: bold; margin-left: 10px; color: #e67e22; }
+    .hearts { font-size: 20px; margin-left: 10px; letter-spacing: 2px; }
+    .next-btn { display: block; width: 100%; background-color: #9b59b6; margin-top: 20px; font-size: 18px; }
+    .score-summary { font-size: 18px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>U7 單字精熟挑戰</h1>
+
+    <div id="level-1" class="page active">
+        <h2>第一關：看中文唸英文 (共 10 題)</h2>
+        <p>點擊開始錄音，唸出對應的英文單字。系統會給予發音星級評分！</p>
+        <div id="q-container-1"></div>
+        <button class="next-btn" onclick="submitLevel(1)">提交並進入下一關</button>
+    </div>
+
+    <div id="level-2" class="page">
+        <h2>第二關：聽英文選中文 (共 10 題)</h2>
+        <p>點擊播放按鈕聆聽單字，然後從下拉選單中選擇正確的中文意思與詞性。</p>
+        <div id="q-container-2"></div>
+        <button class="next-btn" onclick="submitLevel(2)">提交並進入下一關</button>
+    </div>
+
+    <div id="level-3" class="page">
+        <h2>第三關：聽句子選單字中文 (共 5 題)</h2>
+        <p>點擊播放聆聽句子，並從選單中選出該句子目標單字的正確意思與詞性。</p>
+        <div id="q-container-3"></div>
+        <button class="next-btn" onclick="submitLevel(3)">提交並進入下一關</button>
+    </div>
+
+    <div id="level-4" class="page">
+        <h2>第四關：看中文拼寫單字 (共 5 題)</h2>
+        <p>根據中文意思與詞性提示，在輸入框中拼出正確的英文單字。</p>
+        <div id="q-container-4"></div>
+        <button class="next-btn" onclick="submitLevel(4)">提交並進入下一關</button>
+    </div>
+
+    <div id="level-5" class="page">
+        <h2>第五關：看句子唸英文 (共 5 題)</h2>
+        <p>唸出畫面上的英文句子。系統會根據吻合度給予愛心評分！</p>
+        <div id="q-container-5"></div>
+        <button class="next-btn" onclick="submitLevel(5)">提交並看總分</button>
+    </div>
+
+    <div id="level-result" class="page">
+        <h2>測驗完成！成績總覽</h2>
+        <div class="score-summary" id="final-score-details"></div>
+    </div>
+</div>
+
+<script>
+const wordsData = [
+    {en: "speech", zh: "(n.) 說話能力/演說", sentence: "Sharon experienced a loss of speech because of brain damage."},
+    {en: "barrier", zh: "(n.) 障礙/柵欄", sentence: "Lack of hard work is a major barrier to success."},
+    {en: "skill", zh: "(n.) 技能", sentence: "Jessica has good coding skills."},
+    {en: "swallow", zh: "(v.) 吞嚥", sentence: "Linda drank some water to help her swallow the pills more easily."},
+    {en: "personality", zh: "(n.) 個性", sentence: "Every student in our class voted for Evelyn because of her warm personality."},
+    {en: "essential", zh: "(adj.) 不可或缺的 / (n.) 必需品", sentence: "Air, water, and food are essential for human beings."},
+    {en: "examine", zh: "(v.) 檢查", sentence: "Tina let the dentist examine her teeth."},
+    {en: "equip", zh: "(v.) 配備/使準備", sentence: "The teacher equipped his students with the necessary knowledge."},
+    {en: "sympathetic", zh: "(adj.) 同情的", sentence: "I was sympathetic toward Jill when she had a bad headache."},
+    {en: "trust", zh: "(n.) 信任 / (v.) 相信", sentence: "You can put your trust in Anita."},
+    {en: "patient", zh: "(adj.) 有耐心的 / (n.) 病人", sentence: "The doctor told the patient to take the medicine regularly."},
+    {en: "keen", zh: "(adj.) 敏銳的/渴望的", sentence: "Tracy has a keen eye for fashion."},
+    {en: "assess", zh: "(v.) 評估", sentence: "There will be a written test and an interview to assess the ability."},
+    {en: "force", zh: "(v.) 強迫/迫使", sentence: "This company was forced to lay off some employees."},
+    {en: "critical", zh: "(adj.) 關鍵的/挑剔的", sentence: "Regular exercise and a balanced diet are critical to a healthy life."},
+    {en: "creative", zh: "(adj.) 有創意的", sentence: "Jason is a very creative student."},
+    {en: "advance", zh: "(v.) 進步/提升 / (n.) 進步", sentence: "The new study will advance our knowledge of this disease."},
+    {en: "separate", zh: "(v.) 分開 / (adj.) 分開的", sentence: "Jerry still doesn't know how to separate egg whites from the yolks."},
+    {en: "professional", zh: "(adj.) 專業的 / (n.) 專業人士", sentence: "Doctors can give professional medical help."},
+    {en: "license", zh: "(n.) 執照/駕照", sentence: "You need to pass a driving test and get a driver's license."},
+    {en: "require", zh: "(v.) 需要/要求", sentence: "Taiwanese males are required to do military training."},
+    {en: "purpose", zh: "(n.) 目的/使命", sentence: "The purpose of this meeting is to gather ideas."}
+];
+
+function shuffle(array) {
+    let copy = [...array];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+let scores = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0};
+let recognition;
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+}
+
+function getOptionsHTML(correctZh) {
+    let options = shuffle(wordsData).slice(0, 19).map(w => w.zh);
+    if (!options.includes(correctZh)) {
+        options[19] = correctZh; 
+    }
+    options = shuffle(options);
+    let html = `<option value="">請選擇中文意思與詞性...</option>`;
+    options.forEach(opt => {
+        html += `<option value="${opt}">${opt}</option>`;
+    });
+    return html;
+}
+
+function speak(text) {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    window.speechSynthesis.speak(utterance);
+}
+
+let currentInputId = null;
+let currentTargetText = "";
+let isRecording = false;
+
+function toggleRecord(btn, inputId, targetText) {
+    if(!recognition) {
+        alert("您的瀏覽器不支援語音辨識，建議使用 Google Chrome。");
+        return;
+    }
+    if(isRecording) {
+        recognition.stop();
+        btn.innerText = "開始錄音";
+        btn.classList.remove('recording');
+        isRecording = false;
+    } else {
+        currentInputId = inputId;
+        currentTargetText = targetText.toLowerCase();
+        recognition.start();
+        btn.innerText = "結束錄音";
+        btn.classList.add('recording');
+        isRecording = true;
+        document.getElementById(inputId).innerText = "聆聽中...";
+        
+        let heartsId = inputId.replace('-ans-', '-hearts-');
+        let heartsEl = document.getElementById(heartsId);
+        if(heartsEl) heartsEl.innerText = "";
+    }
+}
+
+if(recognition) {
+    recognition.onresult = function(event) {
+        const transcript = event.results[0][0].transcript.toLowerCase();
+        document.getElementById(currentInputId).innerText = `辨識結果: ${transcript}`;
+        document.getElementById(currentInputId).dataset.val = transcript;
+
+        let heartsCount = 0;
+        let targetWords = currentTargetText.replace(/[^a-z\s]/g, '').split(/\s+/).filter(w => w);
+        let transcriptWords = transcript.replace(/[^a-z\s]/g, '').split(/\s+/).filter(w => w);
+
+        if (targetWords.length === 1) {
+            if (transcriptWords.includes(targetWords[0])) {
+                heartsCount = 5;
+            } else {
+                heartsCount = 1; 
+            }
+        } else {
+            let matchCount = 0;
+            targetWords.forEach(w => {
+                if (transcriptWords.includes(w)) matchCount++;
+            });
+            let ratio = matchCount / targetWords.length;
+            if (ratio >= 0.8) heartsCount = 5;
+            else if (ratio >= 0.6) heartsCount = 4;
+            else if (ratio >= 0.4) heartsCount = 3;
+            else if (ratio >= 0.2) heartsCount = 2;
+            else heartsCount = 1;
+        }
+
+        let heartsStr = '❤️'.repeat(heartsCount) + '🤍'.repeat(5 - heartsCount);
+        let heartsId = currentInputId.replace('-ans-', '-hearts-');
+        let heartsEl = document.getElementById(heartsId);
+        if(heartsEl) {
+            heartsEl.innerText = heartsStr;
+        }
+    };
+    
+    recognition.onend = function() {
+        if(isRecording) {
+            isRecording = false;
+            let btns = document.querySelectorAll('.record-btn');
+            btns.forEach(b => { b.innerText = "開始錄音"; b.classList.remove('recording'); });
+        }
+    };
+}
+
+function initLevels() {
+    let shuffledWords = shuffle(wordsData);
+    
+    // Level 1
+    let l1Container = document.getElementById('q-container-1');
+    shuffledWords.slice(0, 10).forEach((w, idx) => {
+        l1Container.innerHTML += `
+            <div class="question-card" data-answer="${w.en}">
+                <p>${idx + 1}. 中文：<strong>${w.zh}</strong></p>
+                <button class="record-btn" onclick="toggleRecord(this, 'l1-ans-${idx}', '${w.en}')">開始錄音</button>
+                <span class="feedback" id="l1-ans-${idx}" data-val="">尚無錄音</span>
+                <span class="hearts" id="l1-hearts-${idx}"></span>
+            </div>`;
+    });
+
+    // Level 2
+    let l2Container = document.getElementById('q-container-2');
+    shuffledWords.slice(10, 20).forEach((w, idx) => {
+        l2Container.innerHTML += `
+            <div class="question-card" data-answer="${w.zh}">
+                <p>${idx + 1}. 聽單字選中文：</p>
+                <button class="play-btn" onclick="speak('${w.en}')">播放單字</button>
+                <select id="l2-sel-${idx}">${getOptionsHTML(w.zh)}</select>
+            </div>`;
+    });
+
+    // Level 3
+    let l3Container = document.getElementById('q-container-3');
+    shuffledWords.slice(0, 5).forEach((w, idx) => {
+        l3Container.innerHTML += `
+            <div class="question-card" data-answer="${w.zh}">
+                <p>${idx + 1}. 聽句子選目標單字中文：</p>
+                <button class="play-btn" onclick="speak('${w.sentence.replace(/'/g, "\\'")}')">播放句子</button>
+                <select id="l3-sel-${idx}">${getOptionsHTML(w.zh)}</select>
+            </div>`;
+    });
+
+    // Level 4
+    let l4Container = document.getElementById('q-container-4');
+    shuffledWords.slice(5, 10).forEach((w, idx) => {
+        l4Container.innerHTML += `
+            <div class="question-card" data-answer="${w.en}">
+                <p>${idx + 1}. 中文：<strong>${w.zh}</strong></p>
+                <input type="text" id="l4-txt-${idx}" placeholder="請輸入英文單字...">
+            </div>`;
+    });
+
+    // Level 5
+    let l5Container = document.getElementById('q-container-5');
+    shuffledWords.slice(10, 15).forEach((w, idx) => {
+        l5Container.innerHTML += `
+            <div class="question-card" data-answer="${w.sentence}">
+                <p>${idx + 1}. 唸出句子：<strong>${w.sentence}</strong></p>
+                <button class="record-btn" onclick="toggleRecord(this, 'l5-ans-${idx}', '${w.sentence.replace(/'/g, "\\'")}')">開始錄音</button>
+                <span class="feedback" id="l5-ans-${idx}" data-val="">尚無錄音</span>
+                <span class="hearts" id="l5-hearts-${idx}"></span>
+            </div>`;
+    });
+}
+
+function submitLevel(lvl) {
+    let earned = 0;
+    if(lvl === 1) {
+        document.querySelectorAll('#q-container-1 .question-card').forEach(card => {
+            let ans = card.getAttribute('data-answer').toLowerCase();
+            let val = card.querySelector('.feedback').dataset.val || "";
+            if(val.includes(ans)) earned += 2;
+        });
+    } else if (lvl === 2) {
+        document.querySelectorAll('#q-container-2 .question-card').forEach(card => {
+            let ans = card.getAttribute('data-answer');
+            let val = card.querySelector('select').value;
+            if(ans === val) earned += 2; 
+        });
+    } else if (lvl === 3) {
+        document.querySelectorAll('#q-container-3 .question-card').forEach(card => {
+            let ans = card.getAttribute('data-answer');
+            let val = card.querySelector('select').value;
+            if(ans === val) earned += 4; 
+        });
+    } else if (lvl === 4) {
+        document.querySelectorAll('#q-container-4 .question-card').forEach(card => {
+            let ans = card.getAttribute('data-answer').toLowerCase();
+            let val = card.querySelector('input').value.toLowerCase().trim();
+            if(ans === val) earned += 4; 
+        });
+    } else if (lvl === 5) {
+        document.querySelectorAll('#q-container-5 .question-card').forEach(card => {
+            let heartsText = card.querySelector('.hearts').innerText;
+            let heartCount = (heartsText.match(/❤️/g) || []).length;
+            if(heartCount >= 4) earned += 4;
+            else if(heartCount === 3) earned += 2;
+        });
+    }
+
+    scores[lvl] = earned;
+    alert(`第 ${lvl} 關完成！您獲得了 ${earned} 分。`);
+    
+    document.getElementById(`level-${lvl}`).classList.remove('active');
+    if (lvl < 5) {
+        document.getElementById(`level-${lvl+1}`).classList.add('active');
+    } else {
+        showFinalResult();
+    }
+}
+
+function showFinalResult() {
+    document.getElementById('level-result').classList.add('active');
+    let total = 0;
+    let html = "<ul>";
+    for(let i=1; i<=5; i++) {
+        html += `<li>第 ${i} 關：${scores[i]} / 20 分</li>`;
+        total += scores[i];
+    }
+    html += `</ul><h3>總分：${total} / 100 分</h3>`;
+    document.getElementById('final-score-details').innerHTML = html;
+}
+
+window.onload = initLevels;
+</script>
+</body>
+</html>
